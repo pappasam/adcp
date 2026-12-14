@@ -7,7 +7,7 @@
   "x-adcp-validation": {
     "verifier_constraints": {
       "card_size_ratio_agreement": "Every card_image_sizes pair is within 1% of card_aspect_ratio when both are declared; otherwise the declaration is invalid",
-      "card_image_size_match": "Each image card matches one card_image_sizes pair (times the cards slot pixel ratio), and all image cards in a creative share one aspect ratio"
+      "card_image_size_match": "Each image card file, including each aspect alternate, matches one card_image_sizes pair (times the cards slot pixel ratio), and all primary card files in a creative share one aspect ratio"
     },
     "spec": "docs/creative/channels/carousels.mdx"
   },
@@ -27,7 +27,7 @@
     "card_aspect_ratio": {
       "type": "string",
       "pattern": "^[0-9]+(\\.[0-9]+)?:[0-9]+(\\.[0-9]+)?$",
-      "description": "Aspect ratio shared across all cards (e.g., '1:1', '1.91:1', '4:5'). When `card_image_sizes` is also declared, every listed size MUST have this ratio; see `card_image_sizes`."
+      "description": "Aspect ratio shared across all cards (e.g., '1:1', '1.91:1', '4:5'). When `card_image_sizes` is also declared, every listed size MUST have this ratio; see `card_image_sizes`. When the `cards` slot declares `aspect_ratios`, the effective card ratios are the slot entries within 1% of this one, so a product that accepts per-card aspect alternates omits this field and lists the ratios on the slot."
     },
     "card_image_sizes": {
       "x-added-in": "3.3.0",
@@ -43,7 +43,7 @@
         },
         "additionalProperties": false
       },
-      "description": "Accepted logical (width, height) pairs for image card media, the same shape as `native_in_feed` `main_image_sizes`. Each card image MUST match one pair exactly (a larger image at the same ratio does not match), times the selected ratio when the `cards` slot declares `pixel_ratios`. All card images in one creative MUST share one aspect ratio. Does not constrain video card media. When `card_aspect_ratio` is also declared, every pair MUST have that ratio within 1% (1200×627 matches '1.91:1'); a disagreeing declaration is invalid and neither field wins. Without `card_aspect_ratio`, the sizes imply the accepted ratios."
+      "description": "Accepted logical (width, height) pairs for image card media, the same shape as `native_in_feed` `main_image_sizes`. Each card image MUST match one pair exactly (a larger image at the same ratio does not match), times the selected ratio when the `cards` slot declares `pixel_ratios`. This applies to each aspect alternate too. All primary card images in one creative MUST share one aspect ratio; alternates follow the `cards` slot's `aspect_ratios` and `required_aspect_ratios`. Does not constrain video card media. When `card_aspect_ratio` is also declared, every pair MUST have that ratio within 1% (1200×627 matches '1.91:1'); a disagreeing declaration is invalid and neither field wins. Without `card_aspect_ratio`, the sizes imply the accepted ratios."
     },
     "min_cards": {
       "type": "integer",

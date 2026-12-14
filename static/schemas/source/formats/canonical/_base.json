@@ -110,6 +110,42 @@
             },
             "description": "Required density coverage for an image rendition set. Valid only when `asset_type` is `image` and `pixel_ratios` is also declared. Every value MUST appear in the effective accepted set after intersecting any top-level image `params.pixel_ratios`, and the manifest slot value MUST be an array containing exactly one matching image rendition for each required ratio. Other accepted ratios remain optional. For example, `pixel_ratios: [1, 1.5, 2]` with `required_pixel_ratios: [1, 2]` requires the 1x and 2x renditions while making 1.5x optional. SDKs enforce intersection, subset, coverage, and duplicate-ratio rules because JSON Schema draft-07 cannot express them generically."
           },
+          "aspect_ratios": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[0-9]+(\\.[0-9]+)?:[0-9]+(\\.[0-9]+)?$"
+            },
+            "description": "Aspect ratios this slot accepts, as `W:H` strings. Valid on `image`, `video`, and `card` slots; on a card slot it applies to each card's `media`. A file matches a ratio when its `width / height` is within 1% of it. When the canonical has its own ratio for the slot (`image.aspect_ratio`, `video_hosted.aspect_ratio` or `orientation`, `image_carousel.card_aspect_ratio`), the effective set is the entries within 1% of it, and an empty intersection is invalid. Declaring this allows `aspect_alternates`, and every file MUST resolve to a different effective ratio. SDKs enforce these rules."
+          },
+          "required_aspect_ratios": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": ["any_of"],
+              "properties": {
+                "any_of": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "pattern": "^[0-9]+(\\.[0-9]+)?:[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "description": "Ratios that each satisfy this group."
+                }
+              }
+            },
+            "description": "Coverage groups. The asset and its `aspect_alternates` MUST include a file at a ratio from each group's `any_of`, and every listed ratio MUST be in the effective `aspect_ratios`. Requires `aspect_ratios`. On a card slot every card meets the coverage, and all cards share a ratio from each group."
+          },
           "logo_slots": {
             "type": "array",
             "items": { "$ref": "/schemas/enums/logo-slot.json" },
@@ -184,6 +220,37 @@
             "then": {
               "properties": { "asset_type": { "const": "image" } },
               "required": ["pixel_ratios"]
+            }
+          },
+          {
+            "$comment": "Aspect-ratio fields apply to image, video, and card slots.",
+            "if": {
+              "properties": { "asset_type": { "enum": ["image", "video", "card"] } },
+              "required": ["asset_type"]
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  { "required": ["aspect_ratios"] },
+                  { "required": ["required_aspect_ratios"] }
+                ]
+              }
+            }
+          },
+          {
+            "if": { "required": ["required_aspect_ratios"] },
+            "then": { "required": ["aspect_ratios"] }
+          },
+          {
+            "$comment": "A slot can't require density and aspect coverage together.",
+            "if": { "required": ["required_pixel_ratios"] },
+            "then": {
+              "not": {
+                "anyOf": [
+                  { "required": ["aspect_ratios"] },
+                  { "required": ["required_aspect_ratios"] }
+                ]
+              }
             }
           },
           {

@@ -59,10 +59,52 @@ Use `image_carousel` when one creative contains an ordered set of cards. Card co
 
 `card_aspect_ratio` fixes the shape every card shares. `card_image_sizes` (added in AdCP 3.3) fixes the pixel size of card images. It is a list of accepted logical `{ width, height }` pairs, the same shape as `main_image_sizes` on `native_in_feed`.
 
-- **Exact match.** Each card whose `media` is an `image` asset MUST match one listed pair. A larger image at the same ratio does not match. When the `cards` slot declares `pixel_ratios`, the intrinsic size is the matched pair times the selected ratio, as described under [pixel ratios](/docs/creative/canonical-formats); without it, 1x.
-- **One shape per carousel.** Mixed orientations are not allowed, so every card image in one creative matches pairs of the same aspect ratio. A product that accepts 1:1 and 4:5 cards lists both, and each creative picks one.
+- **Exact match.** Each card whose `media` is an `image` asset MUST match one listed pair, and so does each of its aspect alternates. A larger image at the same ratio does not match. When the `cards` slot declares `pixel_ratios`, the intrinsic size is the matched pair times the selected ratio, as described under [pixel ratios](/docs/creative/canonical-formats); without it, 1x.
+- **One shape per carousel.** Mixed orientations are not allowed, so every primary card image in one creative matches pairs of the same aspect ratio. A product that accepts 1:1 and 4:5 cards lists both, and each creative picks one. Alternates at other ratios follow [per-card aspect alternates](#per-card-aspect-alternates).
 - **Images only.** `card_image_sizes` does not constrain video card media. Video cards follow `card_video_max_file_size_kb` and `card_video_max_duration_ms`.
 - **Agreement with `card_aspect_ratio`.** When both are declared, every listed pair MUST have that ratio, within 1% (so 1200×627 matches `1.91:1`). A declaration where they disagree is invalid; neither field wins. When only `card_image_sizes` is declared, the listed sizes imply the accepted card ratios. When only `card_aspect_ratio` is declared, buyers match the ratio and choose the pixel size.
+
+## Per-card aspect alternates
+
+Some platforms pick a card's ratio per placement, so the buyer ships a square and a vertical file for every card. The `cards` slot opts in with `aspect_ratios` and `required_aspect_ratios`, and each card's `media` carries its other files in `aspect_alternates`. Omit `card_aspect_ratio`, because the slot ratios intersect with it, and list a `card_image_sizes` pair for each ratio:
+
+```json
+{
+  "format_kind": "image_carousel",
+  "params": {
+    "card_image_sizes": [{ "width": 1080, "height": 1080 }, { "width": 1080, "height": 1920 }],
+    "slots": [
+      {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "required": true,
+        "min": 2,
+        "max": 10,
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "asset_type": "card",
+  "headline": "Trail Pro",
+  "media": {
+    "asset_type": "image",
+    "url": "https://cdn.acmeoutdoor.example/trail-pro-sq.jpg",
+    "width": 1080,
+    "height": 1080,
+    "aspect_alternates": [
+      { "asset_type": "image", "url": "https://cdn.acmeoutdoor.example/trail-pro-vt.jpg", "width": 1080, "height": 1920 }
+    ]
+  }
+}
+```
+
+Each card meets the coverage on its own, and each file matches a `card_image_sizes` pair. All primaries share one ratio, the seller serves only ratios every card has, and those ratios cover each required group. The full rules are under [aspect-ratio alternates](/docs/creative/canonical-formats#aspect-ratio-alternates).
 
 ## Card call to action
 

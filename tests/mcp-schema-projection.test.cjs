@@ -1311,7 +1311,11 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
   // grows it; the 23 MiB cap holds both.
-  assert.ok(totalBytes < 23 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // Aspect-ratio alternates (#8932) add aspect_ratio and aspect_alternates to
+  // the image and video assets, which 88 and 14 projected schemas inline, and
+  // aspect-ratio fields to canonical slots. That takes main from 24_100_546 to
+  // 24_266_984 bytes, so the cap moves to 24 MiB.
+  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);
