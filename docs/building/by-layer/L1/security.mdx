@@ -2565,17 +2565,17 @@ schema-valid. The annotations are registered as a 4.0 tightening in the
 [4.0 compatibility checks](/docs/reference/migration/v4-compatibility#capabilities-stay-within-their-structural-bounds).
 
 **Worst case.** With the 4.0 bounds applied, the largest schema-valid
-capabilities document is 99,198,584 bytes (about 95 MiB), counting only the
+capabilities document is 100,927,324 bytes (about 96 MiB), counting only the
 members the schema declares. `scripts/capabilities-structural-bounds.cjs` computes it
 and `tests/capabilities-structural-bounds.test.cjs` pins it, so the figure moves
 only when a declared member or limit changes. The calculation assumes every declared member is
 present, every list and map is full, every string is at its maximum length, a
 union takes its widest branch, free text takes four bytes per character, and
-patterned or formatted strings one. The largest blocks are `media_buy` (34 MiB),
-`creative` (27 MiB), `adcp` (12 MiB), `governance` (6 MiB), `account` (5 MiB),
+patterned or formatted strings one. The largest blocks are `media_buy` (36 MiB),
+`creative` (27 MiB), `adcp` (13 MiB), `governance` (6 MiB), `account` (5 MiB),
 and `measurement` (4 MiB). Objects that admit undeclared members, such as `ext`,
 context, and the capability blocks 3.3 opens, are open: the schema cannot bound
-what a producer adds there, and 193 positions in the response are open in this
+what a producer adds there, and 194 positions in the response are open in this
 sense.
 
 The multipliers behind that figure are nested object lists inside shared

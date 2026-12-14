@@ -1,0 +1,440 @@
+{
+  "version": "1.0.0",
+  "description": "SDK reference vectors for aspect-ratio alternates on image and video assets. A ratio string 'W:H' has the value W / H. A file's measured ratio is width / height, and it matches a declared ratio R when |measured - R| <= 0.01 * R. The effective set is the slot's aspect_ratios, narrowed to the entries within 1% of the canonical's own ratio for that slot (image.aspect_ratio on image_main, video_hosted.aspect_ratio or its orientation on video_main, image_carousel.card_aspect_ratio on cards); an empty intersection is invalid. Every required_aspect_ratios entry must be in the effective set. Each file, the primary asset and each aspect_alternates entry, resolves to exactly one effective ratio (from its declared aspect_ratio when present), no two files resolve to the same ratio, and together they cover at least one ratio from each required group. Alternates are invalid when the slot declares no aspect_ratios. On a card slot every card meets that coverage, all primaries share one ratio, the servable ratios are those every card has, and the servable ratios cover each required group. Each image file also meets the slot's logical sizes times an accepted pixel ratio, as in canonical-image-pixel-ratio.json, which owns the full density rules. Paths are relative to the manifest's assets object. Every vector is schema-valid; each violation is semantic.",
+  "vectors": [
+    {
+      "id": "effective-set-is-the-slot-and-format-intersection",
+      "format": { "format_kind": "image_carousel", "card_aspect_ratio": "1:1" },
+      "slot": { "asset_group_id": "cards", "asset_type": "card", "aspect_ratios": ["1:1", "9:16"] },
+      "expected": { "valid": true, "aspect_ratios": ["1:1"] }
+    },
+    {
+      "id": "format-ratio-intersection-uses-the-tolerance",
+      "format": { "format_kind": "image", "aspect_ratio": "16:9" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1.78:1", "9:16"] },
+      "expected": { "valid": true, "aspect_ratios": ["1.78:1"] }
+    },
+    {
+      "id": "video-orientation-implies-the-format-ratio",
+      "format": { "format_kind": "video_hosted", "orientation": "vertical" },
+      "slot": { "asset_group_id": "video_main", "asset_type": "video", "aspect_ratios": ["9:16", "1:1"] },
+      "expected": { "valid": true, "aspect_ratios": ["9:16"] }
+    },
+    {
+      "id": "empty-intersection-is-invalid",
+      "format": { "format_kind": "image_carousel", "card_aspect_ratio": "1.91:1" },
+      "slot": { "asset_group_id": "cards", "asset_type": "card", "aspect_ratios": ["1:1", "4:5"] },
+      "expected": { "valid": false, "violation": "aspect_ratio_intersection_empty" }
+    },
+    {
+      "id": "required-ratio-excluded-by-the-format-ratio",
+      "format": { "format_kind": "image_carousel", "card_aspect_ratio": "1:1" },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "expected": { "valid": false, "violation": "required_aspect_ratio_not_accepted", "aspect_ratio": "9:16" }
+    },
+    {
+      "id": "required-ratio-must-be-a-slot-ratio",
+      "format": { "format_kind": "image" },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "aspect_ratios": ["1:1"],
+        "required_aspect_ratios": [{ "any_of": ["1:1", "4:5"] }]
+      },
+      "expected": { "valid": false, "violation": "required_aspect_ratio_not_accepted", "aspect_ratio": "4:5" }
+    },
+    {
+      "id": "slot-without-aspect-ratios-is-unchanged",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image" },
+      "value": { "asset_type": "image", "url": "https://cdn.example/mrec.jpg", "width": 300, "height": 250 },
+      "expected": { "valid": true }
+    },
+    {
+      "id": "alternates-need-slot-aspect-ratios",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image" },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1080,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/vt.jpg", "width": 1080, "height": 1920 }]
+      },
+      "expected": { "valid": false, "violation": "aspect_alternates_not_accepted", "path": "image_main" }
+    },
+    {
+      "id": "one-file-satisfies-an-acceptance-only-slot",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "4:5"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1080 },
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "aspect_ratios": ["1:1"] }
+    },
+    {
+      "id": "four-by-five-and-vertical-cover-two-groups",
+      "format": { "format_kind": "image" },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "aspect_ratios": ["1:1", "4:5", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1", "4:5"] }, { "any_of": ["9:16"] }]
+      },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/feed.jpg", "width": 1080, "height": 1350,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/story.jpg", "width": 1080, "height": 1920 }]
+      },
+      "expected": { "valid": true, "primary_aspect_ratio": "4:5", "aspect_ratios": ["4:5", "9:16"] }
+    },
+    {
+      "id": "uncovered-group-is-rejected",
+      "format": { "format_kind": "image" },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "aspect_ratios": ["1:1", "4:5", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1", "4:5"] }, { "any_of": ["9:16"] }]
+      },
+      "value": { "asset_type": "image", "url": "https://cdn.example/feed.jpg", "width": 1080, "height": 1080 },
+      "expected": { "valid": false, "violation": "required_aspect_ratio_missing", "any_of": ["9:16"], "path": "image_main" }
+    },
+    {
+      "id": "either-ratio-satisfies-an-any-of-group",
+      "format": { "format_kind": "image" },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "aspect_ratios": ["1.91:1", "1:1", "4:5"],
+        "required_aspect_ratios": [{ "any_of": ["1.91:1", "1:1"] }]
+      },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1080,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/portrait.jpg", "width": 1080, "height": 1350 }]
+      },
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "aspect_ratios": ["1:1", "4:5"] }
+    },
+    {
+      "id": "optional-ratio-alone-does-not-cover-a-group",
+      "format": { "format_kind": "image" },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "aspect_ratios": ["1.91:1", "1:1", "4:5"],
+        "required_aspect_ratios": [{ "any_of": ["1.91:1", "1:1"] }]
+      },
+      "value": { "asset_type": "image", "url": "https://cdn.example/portrait.jpg", "width": 1080, "height": 1350 },
+      "expected": { "valid": false, "violation": "required_aspect_ratio_missing", "any_of": ["1.91:1", "1:1"], "path": "image_main" }
+    },
+    {
+      "id": "1200x628-matches-1-91-to-1",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1.91:1", "1:1"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/landscape.jpg", "width": 1200, "height": 628 },
+      "expected": { "valid": true, "primary_aspect_ratio": "1.91:1", "aspect_ratios": ["1.91:1"] }
+    },
+    {
+      "id": "within-one-percent-matches",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "9:16"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1090 },
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "aspect_ratios": ["1:1"] }
+    },
+    {
+      "id": "beyond-one-percent-does-not-match",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "9:16"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1100 },
+      "expected": { "valid": false, "violation": "aspect_ratio_not_accepted", "path": "image_main" }
+    },
+    {
+      "id": "alternate-at-an-unlisted-ratio-is-rejected",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "9:16"] },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1080,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/portrait.jpg", "width": 1080, "height": 1350 }]
+      },
+      "expected": { "valid": false, "violation": "aspect_ratio_not_accepted", "path": "image_main.aspect_alternates[0]" }
+    },
+    {
+      "id": "duplicate-ratio-is-rejected",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "9:16"] },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/sq.jpg", "width": 1080, "height": 1080,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/sq-large.jpg", "width": 1200, "height": 1200 }]
+      },
+      "expected": { "valid": false, "violation": "aspect_ratio_duplicate", "aspect_ratio": "1:1", "path": "image_main.aspect_alternates[0]" }
+    },
+    {
+      "id": "file-near-two-ratios-is-ambiguous",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1.91:1", "1.9:1"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/landscape.jpg", "width": 1200, "height": 630 },
+      "expected": { "valid": false, "violation": "aspect_ratio_ambiguous", "path": "image_main" }
+    },
+    {
+      "id": "declared-ratio-resolves-the-ambiguity",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1.91:1", "1.9:1"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/landscape.jpg", "width": 1200, "height": 630, "aspect_ratio": "1.9:1" },
+      "expected": { "valid": true, "primary_aspect_ratio": "1.9:1", "aspect_ratios": ["1.9:1"] }
+    },
+    {
+      "id": "declared-ratio-must-agree-with-dimensions",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "9:16"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/vt.jpg", "width": 1080, "height": 1920, "aspect_ratio": "1:1" },
+      "expected": { "valid": false, "violation": "aspect_ratio_metadata_mismatch", "path": "image_main" }
+    },
+    {
+      "id": "declared-ratio-must-be-accepted",
+      "format": { "format_kind": "image" },
+      "slot": { "asset_group_id": "image_main", "asset_type": "image", "aspect_ratios": ["1:1", "9:16"] },
+      "value": { "asset_type": "image", "url": "https://cdn.example/portrait.jpg", "width": 1080, "height": 1350, "aspect_ratio": "4:5" },
+      "expected": { "valid": false, "violation": "aspect_ratio_not_accepted", "path": "image_main" }
+    },
+    {
+      "id": "video-alternates",
+      "format": { "format_kind": "video_hosted" },
+      "slot": {
+        "asset_group_id": "video_main",
+        "asset_type": "video",
+        "aspect_ratios": ["9:16", "1:1", "16:9"],
+        "required_aspect_ratios": [{ "any_of": ["9:16"] }, { "any_of": ["1:1", "16:9"] }]
+      },
+      "value": {
+        "asset_type": "video", "url": "https://cdn.example/vt.mp4", "width": 1080, "height": 1920, "duration_ms": 15000,
+        "aspect_alternates": [{ "asset_type": "video", "url": "https://cdn.example/hz.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 }]
+      },
+      "expected": { "valid": true, "primary_aspect_ratio": "9:16", "aspect_ratios": ["9:16", "16:9"] }
+    },
+    {
+      "id": "each-file-meets-the-size-and-density-constraints",
+      "format": { "format_kind": "image", "sizes": [{ "width": 540, "height": 540 }, { "width": 540, "height": 960 }] },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "pixel_ratios": [2],
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/sq@2x.jpg", "width": 1080, "height": 1080,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/vt@2x.jpg", "width": 1080, "height": 1920 }]
+      },
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "aspect_ratios": ["1:1", "9:16"] }
+    },
+    {
+      "id": "alternate-failing-the-density-is-rejected",
+      "format": { "format_kind": "image", "sizes": [{ "width": 540, "height": 540 }, { "width": 540, "height": 960 }] },
+      "slot": {
+        "asset_group_id": "image_main",
+        "asset_type": "image",
+        "pixel_ratios": [2],
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "value": {
+        "asset_type": "image", "url": "https://cdn.example/sq@2x.jpg", "width": 1080, "height": 1080,
+        "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/vt.jpg", "width": 540, "height": 960 }]
+      },
+      "expected": { "valid": false, "violation": "image_dimensions_not_accepted", "path": "image_main.aspect_alternates[0]" }
+    },
+    {
+      "id": "carousel-cards-each-carry-square-and-vertical",
+      "format": { "format_kind": "image_carousel", "card_image_sizes": [{ "width": 1080, "height": 1080 }, { "width": 1080, "height": 1920 }] },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "required": true,
+        "min": 2,
+        "max": 10,
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "value": [
+        {
+          "asset_type": "card", "headline": "Trail Pro",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card1_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        },
+        {
+          "asset_type": "card", "headline": "Summit Pack",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card2_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card2_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        }
+      ],
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "servable_aspect_ratios": ["1:1", "9:16"] }
+    },
+    {
+      "id": "carousel-card-missing-a-required-ratio",
+      "format": { "format_kind": "image_carousel", "card_image_sizes": [{ "width": 1080, "height": 1080 }, { "width": 1080, "height": 1920 }] },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "value": [
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card1_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        },
+        {
+          "asset_type": "card",
+          "media": { "asset_type": "image", "url": "https://cdn.example/card2_sq.jpg", "width": 1080, "height": 1080 }
+        }
+      ],
+      "expected": { "valid": false, "violation": "required_aspect_ratio_missing", "any_of": ["9:16"], "path": "cards[1].media" }
+    },
+    {
+      "id": "carousel-group-must-be-shared-by-every-card",
+      "format": {
+        "format_kind": "image_carousel",
+        "card_image_sizes": [{ "width": 1200, "height": 628 }, { "width": 1080, "height": 1080 }, { "width": 1080, "height": 1350 }]
+      },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "aspect_ratios": ["1.91:1", "1:1", "4:5"],
+        "required_aspect_ratios": [{ "any_of": ["1.91:1", "1:1"] }]
+      },
+      "value": [
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_portrait.jpg", "width": 1080, "height": 1350,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080 }]
+          }
+        },
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card2_portrait.jpg", "width": 1080, "height": 1350,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card2_landscape.jpg", "width": 1200, "height": 628 }]
+          }
+        }
+      ],
+      "expected": { "valid": false, "violation": "carousel_aspect_ratio_not_shared", "any_of": ["1.91:1", "1:1"], "path": "cards" }
+    },
+    {
+      "id": "carousel-serves-only-ratios-every-card-has",
+      "format": {
+        "format_kind": "image_carousel",
+        "card_image_sizes": [{ "width": 1080, "height": 1080 }, { "width": 1080, "height": 1350 }, { "width": 1080, "height": 1920 }]
+      },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "aspect_ratios": ["1:1", "4:5", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1", "4:5"] }, { "any_of": ["9:16"] }]
+      },
+      "value": [
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [
+              { "asset_type": "image", "url": "https://cdn.example/card1_portrait.jpg", "width": 1080, "height": 1350 },
+              { "asset_type": "image", "url": "https://cdn.example/card1_vt.jpg", "width": 1080, "height": 1920 }
+            ]
+          }
+        },
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card2_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card2_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        }
+      ],
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "servable_aspect_ratios": ["1:1", "9:16"] }
+    },
+    {
+      "id": "carousel-primaries-share-one-ratio",
+      "format": { "format_kind": "image_carousel", "card_image_sizes": [{ "width": 1080, "height": 1080 }, { "width": 1080, "height": 1920 }] },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "value": [
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card1_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        },
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card2_vt.jpg", "width": 1080, "height": 1920,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card2_sq.jpg", "width": 1080, "height": 1080 }]
+          }
+        }
+      ],
+      "expected": { "valid": false, "violation": "carousel_primary_aspect_ratio_mismatch", "path": "cards[1].media" }
+    },
+    {
+      "id": "carousel-mixed-media-cards-share-ratios",
+      "format": {
+        "format_kind": "image_carousel",
+        "allowed_card_media_asset_types": ["image", "video"],
+        "card_image_sizes": [{ "width": 1080, "height": 1080 }, { "width": 1080, "height": 1920 }]
+      },
+      "slot": {
+        "asset_group_id": "cards",
+        "asset_type": "card",
+        "aspect_ratios": ["1:1", "9:16"],
+        "required_aspect_ratios": [{ "any_of": ["1:1"] }, { "any_of": ["9:16"] }]
+      },
+      "value": [
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card1_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        },
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "video", "url": "https://cdn.example/card2_sq.mp4", "width": 1080, "height": 1080, "duration_ms": 10000,
+            "aspect_alternates": [{ "asset_type": "video", "url": "https://cdn.example/card2_vt.mp4", "width": 1080, "height": 1920, "duration_ms": 10000 }]
+          }
+        }
+      ],
+      "expected": { "valid": true, "primary_aspect_ratio": "1:1", "servable_aspect_ratios": ["1:1", "9:16"] }
+    },
+    {
+      "id": "carousel-alternates-need-slot-aspect-ratios",
+      "format": { "format_kind": "image_carousel", "card_aspect_ratio": "1:1" },
+      "slot": { "asset_group_id": "cards", "asset_type": "card" },
+      "value": [
+        {
+          "asset_type": "card",
+          "media": {
+            "asset_type": "image", "url": "https://cdn.example/card1_sq.jpg", "width": 1080, "height": 1080,
+            "aspect_alternates": [{ "asset_type": "image", "url": "https://cdn.example/card1_vt.jpg", "width": 1080, "height": 1920 }]
+          }
+        },
+        {
+          "asset_type": "card",
+          "media": { "asset_type": "image", "url": "https://cdn.example/card2_sq.jpg", "width": 1080, "height": 1080 }
+        }
+      ],
+      "expected": { "valid": false, "violation": "aspect_alternates_not_accepted", "path": "cards[0].media" }
+    }
+  ]
+}

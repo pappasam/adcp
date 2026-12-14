@@ -35,6 +35,36 @@
       "exclusiveMinimum": 0,
       "description": "Intrinsic pixels per logical render pixel (for example `2` for a 600×500 image intended to render at 300×250). Optional because a validator can infer the ratio when the target format declares logical dimensions. When supplied, it MUST agree with both `width / logical_width` and `height / logical_height`; it is never a substitute for the intrinsic `width` and `height` fields."
     },
+    "aspect_ratio": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9]+(\\.[0-9]+)?:[0-9]+(\\.[0-9]+)?$",
+      "description": "The slot `aspect_ratios` entry this file targets. Optional; validators infer it from `width / height` within 1%. When supplied, it MUST equal an accepted ratio string and agree with the dimensions within 1%."
+    },
+    "aspect_alternates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "$comment": "Not a $ref to this schema: a self-reference leaves a circular $ref in bundled schemas.",
+        "required": ["asset_type", "url", "width", "height"],
+        "properties": {
+          "asset_type": { "type": "string", "const": "image" },
+          "url": { "type": "string", "format": "uri" },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 },
+          "aspect_ratio": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "^[0-9]+(\\.[0-9]+)?:[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "not": { "required": ["aspect_alternates"] },
+        "additionalProperties": true
+      },
+      "description": "Files of this image at other aspect ratios, each laid out for its shape. This asset is the primary, and consumers that ignore the field see only it. Valid only in a slot that declares `aspect_ratios`. The seller serves one file per impression and reviews each. Each entry is an image asset whose other fields keep their meaning, meets the slot's per-file constraints, and MUST NOT nest `aspect_alternates`. Every file MUST resolve to a different accepted ratio, and together they MUST cover `required_aspect_ratios`."
+    },
     "state_id": {
       "type": "string",
       "description": "Binding used only when this image populates a `seller_rendered_stateful_display` `state_canvases` slot. It MUST match one declared `states[].state_id` (semantic validators resolve it). Omit for ordinary image slots.",

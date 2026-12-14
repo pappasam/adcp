@@ -1547,6 +1547,48 @@ Every required ratio MUST appear in the effective acceptance intersection, and t
 
 When `required_pixel_ratios` is absent, the original acceptance behavior remains: one image matching any accepted density satisfies the slot. Card media remains singular, so `required_pixel_ratios` is valid only on an `image` slot; a card slot may use `pixel_ratios` only as an acceptance constraint for each card's image.
 
+### Aspect-ratio alternates
+
+On social platforms one creative often ships as a square file and a vertical file, each laid out for its shape. An image or video asset carries those extra files in `aspect_alternates`. The asset is the primary, and each alternate is another file of the same `asset_type` at a different ratio. Alternates belong to one slot in one creative revision and are reviewed with it. The seller serves exactly one file per impression, picked to fit the placement. Copy, CTA, and click URL sit outside the asset, so every file shares them. A consumer that ignores the field sees the primary, as before.
+
+A slot opts in with `aspect_ratios`, the ratios it accepts, and may add `required_aspect_ratios`, the coverage it needs. Coverage is a list of groups, and the files must include at least one ratio from each group's `any_of`. This feed slot takes a square or 4:5 file and also needs a vertical one:
+
+```json
+{
+  "asset_group_id": "image_main",
+  "asset_type": "image",
+  "aspect_ratios": ["1:1", "4:5", "9:16"],
+  "required_aspect_ratios": [{ "any_of": ["1:1", "4:5"] }, { "any_of": ["9:16"] }]
+}
+```
+
+```json
+{
+  "image_main": {
+    "asset_type": "image",
+    "url": "https://cdn.example/feed.jpg",
+    "width": 1080,
+    "height": 1350,
+    "aspect_alternates": [
+      { "asset_type": "image", "url": "https://cdn.example/story.jpg", "width": 1080, "height": 1920 }
+    ]
+  }
+}
+```
+
+SDK validation MUST follow the reference vectors in `static/test-vectors/canonical-aspect-alternates.json`:
+
+- **Matching.** A file's ratio is `width / height`, and it matches a declared ratio R when it is within 1% of R (1200×628 matches `1.91:1`). An optional `aspect_ratio` on the file names the entry it targets. It MUST equal one of the slot's ratio strings and agree with the dimensions within 1%, otherwise `aspect_ratio_not_accepted` or `aspect_ratio_metadata_mismatch`. Without it, a file within 1% of two accepted ratios fails with `aspect_ratio_ambiguous`.
+- **Intersection.** When the canonical also constrains the slot's ratio (`image.aspect_ratio` on `image_main`, `video_hosted.aspect_ratio` or the ratio its `orientation` implies on `video_main`, `image_carousel.card_aspect_ratio` on `cards`), the effective set is the slot entries within 1% of that ratio. An empty intersection fails with `aspect_ratio_intersection_empty`. Every `required_aspect_ratios` entry MUST be in the effective set, otherwise `required_aspect_ratio_not_accepted`. A product that accepts alternates at other ratios therefore omits the canonical-level ratio and lists the ratios on the slot.
+- **Coverage.** Every file resolves to an effective ratio (`aspect_ratio_not_accepted`), no two files resolve to the same one (`aspect_ratio_duplicate`), and the files cover each required group (`required_aspect_ratio_missing`). Without `required_aspect_ratios`, one file at any effective ratio satisfies the slot.
+- **Opt-in.** `aspect_alternates` is invalid on a slot that does not declare `aspect_ratios` (`aspect_alternates_not_accepted`).
+- **Per-file constraints.** Each file meets the slot's other constraints on its own: logical sizes times an accepted `pixel_ratios` entry, file size, and duration. A slot can't require both density and aspect coverage, so `required_pixel_ratios` excludes both aspect-ratio fields.
+- **Pools.** In any other array-valued slot, each entry carries its own alternates and meets coverage on its own. Ratio-named pool slots such as `images_square` stay pools the platform may mix and rotate.
+
+On a `cards` slot the rules apply to each card's `media`, and carousels add three, because a carousel serves one ratio on every card. All primaries share one ratio (`carousel_primary_aspect_ratio_mismatch`), so a consumer that ignores alternates still sees a single-shape carousel. The seller serves only ratios every card has. Those servable ratios cover each required group (`carousel_aspect_ratio_not_shared`). See [Carousel ads](/docs/creative/channels/carousels#per-card-aspect-alternates).
+
+Sellers review each file on its own. A seller MAY refuse one ratio and serve the others; on a carousel it refuses that ratio on every card. If the remaining files no longer cover each required group, the creative fails review. Each served ratio is a distinct execution in delivery reporting: it has its own `variant_id`, and its variant `manifest` carries the served file without `aspect_alternates`.
+
 ### Format matching vs product satisfaction
 
 Sellers and SDKs MUST normalize legacy named formats before comparing them to canonical declarations. A legacy `format_id` such as `{ "agent_url": "https://creative.adcontextprotocol.org", "id": "display_300x250" }` resolves through the explicit `canonical` annotation, `v1_format_ref`, or the canonical mapping registry to a canonical declaration such as `format_kind: "image"` with `params.width: 300` and `params.height: 250`. After that projection, implementations compare the canonical shape and parameters, not the raw `(agent_url, id)` pair.
